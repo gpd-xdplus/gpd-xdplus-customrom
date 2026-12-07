@@ -55,10 +55,10 @@ What that means for you:
 
 | Repo | Contains | Status |
 | --- | --- | --- |
-| [`android_device_gpd_xdplus`](https://github.com/Keyaku/android_device_gpd_xdplus/tree/lineage-18.1) | Device tree — board config, product makefiles, HAL manifest, overlays, `rootdir/`, the `patches/` set | `lineage-18.1` |
-| [`android_vendor_gpd_xdplus`](https://github.com/Keyaku/android_vendor_gpd_xdplus/tree/lineage-18.1) | Proprietary blob set, and the script that bakes the vendor image from it | `lineage-18.1` |
+| [`android_device_gpd_xdplus`](https://github.com/gpd-xdplus/android_device_gpd_xdplus/tree/lineage-18.1) | Device tree — board config, product makefiles, HAL manifest, overlays, `rootdir/`, the `patches/` set | `lineage-18.1` |
+| [`android_vendor_gpd_xdplus`](https://github.com/gpd-xdplus/android_vendor_gpd_xdplus/tree/lineage-18.1) | Proprietary blob set, and the script that bakes the vendor image from it | `lineage-18.1` |
 | [`android_kernel_mt8176_common`](https://github.com/Keyaku/android_kernel_mt8176_common/tree/xdplus-los18) | 3.18.79 kernel source (GPL), forked from the published `mt8176_common` BSP | `xdplus-los18` |
-| [`android_device_gpd_xdplus_recovery`](https://github.com/Keyaku/android_device_gpd_xdplus_recovery/tree/android-11) | TWRP 3.7.0_11-0 device tree, built on the `twrp-11` base with this port's kernel | `android-11` |
+| [`android_device_gpd_xdplus_recovery`](https://github.com/gpd-xdplus/android_device_gpd_xdplus_recovery/tree/android-11) | TWRP 3.7.0_11-0 device tree, built on the `twrp-11` base with this port's kernel | `android-11` |
 
 Only branches for versions actually supported are carried. For the ROM trees that means **`lineage-18.1`** and nothing else; an empty `lineage-20` branch would just waste your afternoon. The recovery tree tracks the OS it services, not TWRP releases, so its branch is named after the Android version.
 
@@ -192,7 +192,7 @@ You need a LineageOS 18.1 source tree. Point `repo` at the device tree with a lo
 <!-- .repo/local_manifests/xdplus.xml -->
 <?xml version="1.0" encoding="UTF-8"?>
 <manifest>
-  <project name="Keyaku/android_device_gpd_xdplus"
+  <project name="gpd-xdplus/android_device_gpd_xdplus"
            path="device/gpd/xdplus"
            remote="github"
            revision="lineage-18.1" />
@@ -218,7 +218,7 @@ Two things that will waste your day if you skip them:
 - The kernel is built in-tree by `mka bacon`, from `mt8176_defconfig` plus `arch/arm64/configs/xdplus_kernel.frag`. Without that fragment the DDK version drops to 1.7 against 1.9 blobs and SurfaceFlinger loops forever on `PVRSRVConnectKM: Incompatible driver` — and `kernel.mk` only warns about a missing fragment, so verify the deltas landed in `out/target/product/xdplus/obj/KERNEL_OBJ/.config` before flashing.
 - `mka bacon` writes the **boot** partition too. Every system flash silently replaces the running kernel.
 
-TWRP is built separately, from its own tree on the `twrp-11` minimal manifest rather than in this tree — see [`android_device_gpd_xdplus_recovery`](https://github.com/Keyaku/android_device_gpd_xdplus_recovery/tree/android-11). It takes the `Image.gz-dtb` this build produces, so build the ROM first.
+TWRP is built separately, from its own tree on the `twrp-11` minimal manifest rather than in this tree — see [`android_device_gpd_xdplus_recovery`](https://github.com/gpd-xdplus/android_device_gpd_xdplus_recovery/tree/android-11). It takes the `Image.gz-dtb` this build produces, so build the ROM first.
 
 ## Contributing
 
