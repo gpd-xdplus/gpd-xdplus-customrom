@@ -57,7 +57,7 @@ What that means for you:
 | --- | --- | --- |
 | [`android_device_gpd_xdplus`](https://github.com/gpd-xdplus/android_device_gpd_xdplus/tree/lineage-18.1) | Device tree — board config, product makefiles, HAL manifest, overlays, `rootdir/`, the `patches/` set | `lineage-18.1` |
 | [`android_vendor_gpd_xdplus`](https://github.com/gpd-xdplus/android_vendor_gpd_xdplus/tree/lineage-18.1) | Proprietary blob set, and the script that bakes the vendor image from it | `lineage-18.1` |
-| [`android_kernel_mt8176_common`](https://github.com/Keyaku/android_kernel_mt8176_common/tree/xdplus-los18) | 3.18.79 kernel source (GPL), forked from the published `mt8176_common` BSP | `xdplus-los18` |
+| [`android_kernel_mt8176_common`](https://github.com/gpd-xdplus/android_kernel_mt8176_common/tree/xdplus-los18) | 3.18.79 kernel source (GPL), forked from the published `mt8176_common` BSP | `xdplus-los18` |
 | [`android_device_gpd_xdplus_recovery`](https://github.com/gpd-xdplus/android_device_gpd_xdplus_recovery/tree/android-11) | TWRP 3.7.0_11-0 device tree, built on the `twrp-11` base with this port's kernel | `android-11` |
 
 Only branches for versions actually supported are carried. For the ROM trees that means **`lineage-18.1`** and nothing else; an empty `lineage-20` branch would just waste your afternoon. The recovery tree tracks the OS it services, not TWRP releases, so its branch is named after the Android version.
