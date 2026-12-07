@@ -182,7 +182,7 @@ That routes the device into recovery, verifies the transfer, installs, clears th
 
 Long version — and you should read it, because the locked bootloader makes this device unlike whatever you flashed last — is **[`docs/INSTALL.md`](docs/INSTALL.md)**. It covers semi-automated installs, TWRP installs, SP Flash Tool for first-time setup and unbricking, keeping Magisk across updates (the zip overwrites your kernel), and troubleshooting.
 
-Releases are published under [Releases](https://github.com/Keyaku/gpd-xdplus-customrom/releases).
+Releases are published under [Releases](https://github.com/gpd-xdplus/gpd-xdplus-customrom/releases).
 
 ## Building
 

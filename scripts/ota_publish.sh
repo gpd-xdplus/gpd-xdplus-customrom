@@ -47,7 +47,7 @@
 source "$(dirname "$0")/env.sh"
 set -euo pipefail
 
-GH_REPO_DEFAULT="Keyaku/gpd-xdplus-customrom"
+GH_REPO_DEFAULT="gpd-xdplus/gpd-xdplus-customrom"
 GH_BRANCH_DEFAULT="main"
 GH_MANIFEST_DEFAULT="ota/xdplus.json"
 # A/B builds read their own manifest: a payload cannot install on a full-zip
