@@ -12,15 +12,8 @@
 #   ota_publish.sh --github --dry-run          # print what would be published
 #   ota_publish.sh --github [--tag TAG] [--zip PATH] --writes-vendor [--push]
 #
-# A/B builds: an A/B payload (no vendor, boot through its postinstall) goes to
-# ota/xdplus-ab.json; the migrate_ab.sh zip, which moves a full-zip device onto
-# the A/B layout, is a full zip and goes to ota/xdplus.json. --manifest overrides.
-# The A/B manifest uses the Android 16 Updater's schema (a list of builds, each
-# with a files list); full zips keep the older {"response": [...]} schema.
-# A/B packages must be full ones from the signing pipeline: the Updater lists
-# only full builds, and an unsigned boot.img comes up unverified after the update.
-# The pipeline leaves target_files-*-signed.zip beside the package; without it
-# the script refuses unless --allow-unsigned-boot.
+# Full-zip builds only (release 3 and the migrate_ab.sh zip). A/B updates, from
+# release 4 on, go through ota_publish_ab.sh.
 #
 # Full-zip releases: ONE zip per release, and it is the inject_vendor.sh output: system, boot and
 # vendor in a single package, under the plain build name. A release used to carry
@@ -50,12 +43,7 @@ set -euo pipefail
 GH_REPO_DEFAULT="gpd-xdplus/gpd-xdplus-customrom"
 GH_BRANCH_DEFAULT="main"
 GH_MANIFEST_DEFAULT="ota/xdplus.json"
-# A/B builds read their own manifest: a payload cannot install on a full-zip
-# device, nor a full zip through update_engine.
-GH_MANIFEST_AB="ota/xdplus-ab.json"
-
 ZIP="" WRITES_VENDOR="" URLBASE="" MERGE="" DATETIME="" VERSION="" ROMTYPE="unofficial"
-ALLOW_UNSIGNED_BOOT=""
 GITHUB="" TAG="" PUSH="" ALLOW_USERDEBUG="" DRYRUN=""
 GH_REPO="$GH_REPO_DEFAULT" GH_BRANCH="$GH_BRANCH_DEFAULT" GH_MANIFEST=""
 while [ $# -gt 0 ]; do
@@ -74,7 +62,6 @@ while [ $# -gt 0 ]; do
 		--tag)         TAG="$2"; shift 2;;
 		--push)        PUSH=1; shift;;
 		--allow-userdebug) ALLOW_USERDEBUG=1; shift;;
-		--allow-unsigned-boot) ALLOW_UNSIGNED_BOOT=1; shift;;
 		--dry-run)     DRYRUN=1; shift;;
 		*) echo "unknown arg: $1" >&2; exit 2;;
 	esac
@@ -82,12 +69,10 @@ done
 
 [ -n "$ZIP" ] || ZIP="$XDZIP"   # env.sh: newest bacon zip by mtime
 [ -f "$ZIP" ] || { echo "ERROR: zip not found: $ZIP" >&2; exit 2; }
-AB=""
-unzip -l "$ZIP" payload.bin >/dev/null 2>&1 && AB=1
-if [ -z "$GH_MANIFEST" ]; then
-	if [ -n "$AB" ]; then GH_MANIFEST="$GH_MANIFEST_AB"
-	else GH_MANIFEST="$GH_MANIFEST_DEFAULT"; fi
+if unzip -l "$ZIP" payload.bin >/dev/null 2>&1; then
+	echo "ERROR: $ZIP is an A/B package; publish it with ota_publish_ab.sh" >&2; exit 2
 fi
+[ -n "$GH_MANIFEST" ] || GH_MANIFEST="$GH_MANIFEST_DEFAULT"
 echo "manifest: $GH_MANIFEST" >&2
 
 # A vendor-writing payload needs --writes-vendor, spelled out on the command line.
@@ -137,31 +122,6 @@ if [ -n "$GITHUB" ]; then
 	fi
 fi
 
-if [ -n "$AB" ]; then
-	if printf '%s\n' "$METADATA" | grep -q '^pre-build='; then
-		echo "ERROR: $FN is an incremental package; the Updater lists only full builds." >&2
-		exit 4
-	fi
-	if ! ls "$(dirname "$ZIP")"/target_files-*-signed.zip >/dev/null 2>&1 && [ -z "$ALLOW_UNSIGNED_BOOT" ]; then
-		echo "ERROR: no signed target-files beside $FN: it does not look like the output" >&2
-		echo "       of the signing pipeline, so its boot.img may be unsigned. Pass" >&2
-		echo "       --allow-unsigned-boot if you are certain." >&2
-		exit 4
-	fi
-	# The postinstall refuses updates across the /data encryption line; a build
-	# without that guard could cross it and lose /data.
-	TF="$(dirname "$ZIP")/target_files-$(echo "$FN" | sed -n 's/^lineage-[0-9.]*-\([0-9]*\)-.*/\1/p')-signed.zip"
-	DOD="$(unzip -p "$TF" SYSTEM/bin/xdplus_postinstall.sh 2>/dev/null | sed -n 's/^DATA_ON_DM=//p' || true)"
-	case "$DOD" in
-	1) echo "note: /data on metadata encryption; devices without it refuse this update" >&2 ;;
-	0) echo "note: /data without metadata encryption; devices with it refuse this update" >&2 ;;
-	*)
-		echo "ERROR: $(basename "$TF") is missing or its postinstall has no /data guard;" >&2
-		echo "       publish only builds that refuse an update across the /data encryption line." >&2
-		exit 4 ;;
-	esac
-fi
-
 SHA="$(sha256sum "$ZIP" | awk '{print $1}')"
 
 # datetime: explicit > the zip's own post-timestamp > ro.build.date.utc from the
@@ -200,52 +160,10 @@ URL="$URLBASE/$FN"
 
 ENTRY_FN="$FN" ENTRY_SHA="$SHA" ENTRY_ROMTYPE="$ROMTYPE" ENTRY_SIZE="$SIZE" \
 ENTRY_URL="$URL" ENTRY_VERSION="$VERSION" ENTRY_DT="$DATETIME" ENTRY_MERGE="$MERGE" \
-ENTRY_AB="$AB" ENTRY_METADATA="$METADATA" \
 python3 - <<'PY'
 import json, os, sys
 
-def meta(key):
-	for line in os.environ["ENTRY_METADATA"].splitlines():
-		if line.startswith(key + "="):
-			return line.split("=", 1)[1]
-	return None
-
 merge = os.environ["ENTRY_MERGE"]
-if os.environ["ENTRY_AB"]:
-	# The Android 16 Updater's schema: a list, one build each, files[0] the package
-	f = {
-		"filename": os.environ["ENTRY_FN"],
-		"sha256":   os.environ["ENTRY_SHA"],
-		"size":     int(os.environ["ENTRY_SIZE"]),
-		"url":      os.environ["ENTRY_URL"],
-	}
-	if meta("post-security-patch-level"):
-		f["os_patch_level"] = meta("post-security-patch-level")
-	if meta("post-sdk-level"):
-		f["os_sdk_level"] = int(meta("post-sdk-level"))
-	if meta("ota-property-files"):
-		f["ota_property_files"] = meta("ota-property-files")
-	entry = {
-		"datetime": int(os.environ["ENTRY_DT"]),
-		"files":    [f],
-		"type":     os.environ["ENTRY_ROMTYPE"],
-		"version":  os.environ["ENTRY_VERSION"],
-	}
-	builds = []
-	if merge and os.path.exists(merge):
-		with open(merge) as fh:
-			builds = json.load(fh)
-	builds = [b for b in builds if b["files"][0]["filename"] != f["filename"]]
-	builds.insert(0, entry)
-	builds.sort(key=lambda b: b.get("datetime", 0), reverse=True)
-	out = json.dumps(builds, indent=2)
-	if merge:
-		with open(merge, "w") as fh:
-			fh.write(out + "\n")
-		sys.stderr.write(f"merged {f['filename']} into {merge} ({len(builds)} builds)\n")
-	print(out)
-	sys.exit(0)
-
 entry = {
 	"datetime": int(os.environ["ENTRY_DT"]),
 	"filename": os.environ["ENTRY_FN"],
@@ -294,11 +212,7 @@ fi
 # The release is created on first use and reused afterwards, so re-running with
 # the same tag replaces the asset rather than failing.
 echo "--- publishing to $GH_REPO release $TAG ---" >&2
-if [ -n "$AB" ]; then
-	PKG_NOTE="A full A/B update: Settings > System > System updates installs it on the other slot, keeping your data. Install per [docs/INSTALL.md](https://github.com/$GH_REPO/blob/$GH_BRANCH/docs/INSTALL.md)."
-else
-	PKG_NOTE="One zip, which writes \`system\`, \`boot\` and \`vendor\`. Install per [docs/INSTALL.md](https://github.com/$GH_REPO/blob/$GH_BRANCH/docs/INSTALL.md). It writes \`boot\`, so re-apply Magisk afterwards if you are rooted."
-fi
+PKG_NOTE="One zip, which writes \`system\`, \`boot\` and \`vendor\`. Install per [docs/INSTALL.md](https://github.com/$GH_REPO/blob/$GH_BRANCH/docs/INSTALL.md). It writes \`boot\`, so re-apply Magisk afterwards if you are rooted."
 if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
 	echo "release $TAG exists; uploading asset (clobbering any same-named one)" >&2
 else
